@@ -16,10 +16,8 @@ Synchronize the system repositories, add the Hyprland repository and install all
 sudo cp /usr/share/xbps.d/00-repository-main.conf /etc/xbps.d/
 sudo sed -i "1i repository=https://mirror.black-hole.dev/$(xbps-uhelper arch)" /etc/xbps.d/00-repository-main.conf
 sudo xbps-install -Syu
-sudo xbps-install -S hyprland hyprland-devel xdg-desktop-portal-hyprland \
-  sddm xorg-minimal dbus elogind kitty mesa-dri \
-  noto-fonts-ttf noto-fonts-emoji nerd-fonts-symbols-ttf font-awesome6
-fc-cache -fv   # to refresh font cache
+sudo xbps-install -S hyprland hyprland-devel hyprland-guiutils xdg-desktop-portal-hyprland sddm xorg-minimal dbus elogind kitty mesa-dri noto-fonts-ttf noto-fonts-emoji nerd-fonts-symbols-ttf font-awesome6
+fc-cache -fv  # to refresh font cache
 ```
 
 *(Note: Instead of `kitty`, you can install any other terminal such as `alacritty` or `xterm`)*
@@ -99,7 +97,7 @@ cat /etc/sddm.conf.d/wayland.conf
 If you have another display manager active (e.g., `lightdm`, `emptty`, `gdm`), remove its symbolic link from `/var/service/` first, then enable `sddm`:
 
 ```bash
-sudo ln -s /etc/sv/sddm /var/service/
+sudo ln -sv /etc/sv/sddm /var/service/
 ```
 
 The service will start immediately and switch you to `tty7`, but it's better to reboot the system via ssh or another tty.
@@ -115,7 +113,7 @@ sudo sv status sddm
 
 
 ## 5. First Login to Hyprland
-On the `sddm` login screen, enter your **username** and **password** and `hyprland` should start.
+On the `sddm` login screen, enter your **username** and **password** and `hyprland` will start.
 
 * Press `$mod+q` to open the terminal emulator.
 * Press `$mod+m` to exit `hyprland`.
