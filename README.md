@@ -1,6 +1,8 @@
 # Hyprland + SDDM
 
-This repo contains a guide to install `hyprland` with `sddm` (display manager) with a port of [simple hyprland shell](https://github.com/gaurav23b/simple-hyprland).
+This repo contains a guide to install `hyprland` with `sddm` (display manager) with a port of [simple hyprland shell](https://github.com/gaurav23b/simple-hyprland) as the desktop.
+**The shell will NOT be installed automatically!**
+
 ![Preview](setup.png)
 
 Requirements: Void Linux with runit, a normal user with `sudo` access, and Bash.
