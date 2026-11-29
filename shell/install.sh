@@ -463,7 +463,7 @@ local P = require("config.programs")
 local mainMod = "SUPER"
 
 -- Programs
-hl.bind(mainMod .. " + Enter", hl.dsp.exec_cmd(P.terminal))
+hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(P.terminal))
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(P.browser))
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(P.editor))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(P.fileManager))
