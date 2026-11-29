@@ -1,6 +1,7 @@
 # Hyprland + SDDM
 
-This repo contains a guide to install `hyprland` with `sddm` (display manager) and nothing else, barebone `hyprland`. Future customization will arrive.
+This repo contains a guide to install `hyprland` with `sddm` (display manager) with a port of [simple hyprland shell](https://github.com/gaurav23b/simple-hyprland).
+![Preview](setup.png)
 
 Requirements: Void Linux with runit, a normal user with `sudo` access, and Bash.
 
@@ -83,6 +84,14 @@ After the installation you can log in on the `sddm` screen with your user and pa
 - `$mod+q` opens the terminal emulator.
 - `$mod+m` exits Hyprland.
 
-If you enabled autologin, you'll go straight into Hyprland at the next boot.
+If you enabled autologin, you'll go straight into Hyprland at the next boot; and if the script switched you away from a running graphical session, reboot or login over ssh or another tty to make sure everything is applied.
 
-If the script switched you away from a running graphical session, reboot or log in over ssh or another tty to make sure everything is applied.
+You can install a beautiful shell via an install script. Just go inside the `shell/` directory and run these commands:
+```bash
+chmod +x install.sh
+./install.sh
+```
+You can see some install options by typing:
+```bash
+./install.sh -h    # or --help
+```

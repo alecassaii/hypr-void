@@ -1,20 +1,29 @@
 #!/usr/bin/env bash
-# Simple Hyprland for Void Linux (Hyprland >= 0.55, Lua config, runit/elogind)
+# ==============================================================================
+#  Simple Hyprland for Void Linux
+#  Hyprland >= 0.55 · Lua config · runit / elogind
+# ==============================================================================
 #
-# Port of https://github.com/gaurav23b/simple-hyprland (Arch, hyprlang).
-# Assumes a working Void + Hyprland + SDDM install. Run as your normal user
-# (it uses sudo for xbps and system files):
+#  Port of https://github.com/gaurav23b/simple-hyprland.
 #
-#   bash install.sh              # asks before each section
-#   bash install.sh -y           # no questions
-#   bash install.sh -y --kb it   # also set the keyboard layout
+#  == Prerequisites ==
+#  Assumes a working Void + Hyprland + SDDM install.
+#  Run as your normal user (uses sudo for xbps and system files):
 #
-# The original repo is cloned next to this script: <script dir>/simple-hyprland
-# (i.e. hypr-void/shell/simple-hyprland when the script lives in hypr-void/shell/).
-# Override with:  SIMPLE_HYPRLAND_DIR=/some/path bash install.sh
+#    bash install.sh              # asks before each section
+#    bash install.sh -y           # no questions
+#    bash install.sh -y --kb it   # also set the keyboard layout
 #
-# Packages that are not in your configured xbps repos are skipped and listed
-# at the end; the script never aborts because of a missing package.
+#  == Repository Path ==
+#  Cloned next to this script: <script dir>/simple-hyprland
+#  (e.g. hypr-void/shell/simple-hyprland when living in hypr-void/shell/).
+#  Override with:  SIMPLE_HYPRLAND_DIR=/some/path bash install.sh
+#
+#  == Notes ==
+#  Packages missing from your configured xbps repos are skipped and listed
+#  at the end; the script never aborts because of a missing package.
+#
+# ==============================================================================
 
 set -u
 
