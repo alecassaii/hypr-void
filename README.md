@@ -21,13 +21,13 @@ Run it as your normal user, not as root. It asks for your sudo password when nee
 It's a good idea to preview the changes first:
 
 ```bash
-./hypr-void-install.sh --dry-run
+./install.sh --dry-run
 ```
 
-or use this one-line command to install right away (**NOT WORKING RIGHT NOW**):
+or use this one-line command to install right away:
 
 ```bash
-curl -fsSL <url> | bash
+curl -fsSL https://raw.githubusercontent.com/alecassaii/hypr-void/refs/heads/main/install.sh | bash
 ```
 
 
