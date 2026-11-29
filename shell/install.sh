@@ -358,7 +358,7 @@ hl.config({
         gaps_out = 5,
         border_size = 2,
         col = {
-            active_border   = { colors = { "rgb(8aadf4)", "rgb(24273A)", "rgb(24273A)", "rgb(8aadf4)" }, angle = 45 },
+            active_border   = "rgb(8aadf4)",
             inactive_border = "rgb(24273A)",
         },
         resize_on_border = true,
@@ -380,11 +380,6 @@ hl.config({
 
     animations = {
         enabled = true,
-    },
-
-    dwindle = {
-        pseudotile = true,
-        preserve_split = true,
     },
 
     misc = {
@@ -467,19 +462,18 @@ local P = require("config.programs")
 local mainMod = "SUPER"
 
 -- Programs
-hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(P.terminal))
-hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(P.browser))
+hl.bind(mainMod .. " + Enter", hl.dsp.exec_cmd(P.terminal))
+hl.bind(mainMod .. " + W", hl.dsp.exec_cmd(P.browser))
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(P.editor))
-hl.bind(mainMod .. " + F", hl.dsp.exec_cmd(P.fileManager))
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(P.menu))
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(P.fileManager))
+hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd(P.menu))
 -- hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("obsidian"))
--- hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("jome -d | wl-copy")) -- emoji picker
+-- hl.bind(mainMod .. " + .", hl.dsp.exec_cmd("jome -d | wl-copy")) -- emoji picker
 
 -- Window management
 hl.bind(mainMod .. " + Q", hl.dsp.window.close())
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("hyprctl dispatch 'hl.dsp.exit()'"))
-hl.bind(mainMod .. " + W", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit")) -- dwindle only
+hl.bind(mainMod .. " + ALT + Space", hl.dsp.window.float({ action = "toggle" }))
 
 -- Focus
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
@@ -501,15 +495,17 @@ hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 for i = 1, 10 do
     local key = i % 10
     hl.bind(mainMod .. " + " .. key,           hl.dsp.focus({ workspace = i }))
-    hl.bind(mainMod .. " + SHIFT + " .. key,   hl.dsp.window.move({ workspace = i }))
+    hl.bind(mainMod .. " + ALT + " .. key,   hl.dsp.window.move({ workspace = i }))
 end
 
 -- Scratchpad
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+-- hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
 
 -- Scroll through workspaces
-hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
+hl.bind(mainMod .. " + mouse_down",   hl.dsp.focus({ workspace = "e+1" }))
+hl.bind(mainMod .. " + mouse_up",     hl.dsp.focus({ workspace = "e-1" }))
+hl.bind(mainMod .. " + CTRL + right", hl.dsp.focus({ workspace = "e+1" }))
+hl.bind(mainMod .. " + CTRL + left",  hl.dsp.focus({ workspace = "e-1" }))
 
 -- Clipboard, colour picker, lock, power menu, bars
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("cliphist list | tofi -c ~/.config/tofi/configV | cliphist decode | wl-copy"))
@@ -525,7 +521,7 @@ end
 -- Screenshots
 hl.bind("Print",                     hl.dsp.exec_cmd("grimblast --notify copysave screen"))
 hl.bind(mainMod .. " + Print",       hl.dsp.exec_cmd("grimblast --notify copysave active"))
-hl.bind(mainMod .. " + ALT + Print", hl.dsp.exec_cmd("grimblast --notify copysave area"))
+hl.bind(mainMod .. " + SHIFT + S",   hl.dsp.exec_cmd("grimblast --notify copysave area"))
 
 -- Volume, media and brightness
 hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("pamixer -i 5"),                { locked = true, repeating = true })
@@ -700,31 +696,31 @@ __EMBED_12__
 
     "custom/lock": {
         "format": "\uf023",
-        "tooltip-format": "Blocca",
+        "tooltip-format": "Lock",
         "tooltip": true,
         "on-click": "~/.config/hypr/scripts/power.sh lock"
     },
     "custom/suspend": {
         "format": "\uf186",
-        "tooltip-format": "Sospendi",
+        "tooltip-format": "Suspend",
         "tooltip": true,
         "on-click": "~/.config/hypr/scripts/power.sh suspend"
     },
     "custom/logout": {
         "format": "\uf08b",
-        "tooltip-format": "Esci",
+        "tooltip-format": "Logout",
         "tooltip": true,
         "on-click": "~/.config/hypr/scripts/power.sh logout"
     },
     "custom/reboot": {
         "format": "\uf021",
-        "tooltip-format": "Riavvia",
+        "tooltip-format": "Reboot",
         "tooltip": true,
         "on-click": "~/.config/hypr/scripts/power.sh reboot"
     },
     "custom/poweroff": {
         "format": "\uf011",
-        "tooltip-format": "Spegni",
+        "tooltip-format": "Shutdown",
         "tooltip": true,
         "on-click": "~/.config/hypr/scripts/power.sh poweroff"
     }
