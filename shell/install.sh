@@ -1,29 +1,20 @@
 #!/usr/bin/env bash
-# ==============================================================================
-#  Simple Hyprland for Void Linux
-#  Hyprland >= 0.55 · Lua config · runit / elogind
-# ==============================================================================
+#==============================================================================
+# Simple Hyprland for Void Linux
+# Hyprland >= 0.55 · Lua config · runit / elogind
+#==============================================================================
 #
-#  Port of https://github.com/gaurav23b/simple-hyprland.
+# Usage: ./install.sh [options]
+# 	
+#	-y -> doesn't ask for permission
+#	--kb <it, us, de, ...> set keyboard layout
 #
-#  == Prerequisites ==
-#  Assumes a working Void + Hyprland + SDDM install.
-#  Run as your normal user (uses sudo for xbps and system files):
 #
-#    bash install.sh              # asks before each section
-#    bash install.sh -y           # no questions
-#    bash install.sh -y --kb it   # also set the keyboard layout
 #
-#  == Repository Path ==
-#  Cloned next to this script: <script dir>/simple-hyprland
-#  (e.g. hypr-void/shell/simple-hyprland when living in hypr-void/shell/).
-#  Override with:  SIMPLE_HYPRLAND_DIR=/some/path bash install.sh
 #
-#  == Notes ==
-#  Packages missing from your configured xbps repos are skipped and listed
-#  at the end; the script never aborts because of a missing package.
 #
-# ==============================================================================
+#
+#
 
 set -u
 
@@ -162,10 +153,10 @@ if id -nG "$USER" | tr ' ' '\n' | grep -qx video; then :; else
 fi
 
 # ---------- 3. utilities ----------
-if ask "Install the utilities (Waybar, tofi, cliphist, wallpaper daemon, hyprpicker, hyprlock, hypridle, wlogout)?"; then
+if ask "Install the utilities (Waybar, wofi, cliphist, wallpaper daemon, hyprpicker, hyprlock, hypridle, wlogout)?"; then
     ASSUME_SAVE=$ASSUME_YES; ASSUME_YES=1   # already confirmed as a group
-    install_pkgs "Waybar, tofi, cliphist, hyprpicker, hyprlock, hypridle, wlogout" \
-        Waybar tofi cliphist hyprpicker hyprlock hypridle wlogout
+    install_pkgs "Waybar, wofi, cliphist, hyprpicker, hyprlock, hypridle, wlogout" \
+        Waybar wofi cliphist hyprpicker hyprlock hypridle wlogout
     install_first awww swww      # swww was renamed to awww upstream
     ASSUME_YES=$ASSUME_SAVE
 
@@ -187,7 +178,7 @@ if ask "Install grimblast to ~/.local/bin (downloaded from hyprwm/contrib)?"; th
 fi
 
 # ---------- 5. fonts ----------
-if ask "Install JetBrainsMono Nerd Font (used by Waybar, kitty, tofi, wlogout) to ~/.local/share/fonts?"; then
+if ask "Install JetBrainsMono Nerd Font (used by Waybar, kitty, wofi, wlogout) to ~/.local/share/fonts?"; then
     if fc-list 2>/dev/null | grep -qi 'JetBrainsMono Nerd'; then
         ok "JetBrainsMono Nerd Font already installed"
     else
@@ -220,7 +211,7 @@ if ask "Install configs to ~/.config (existing ones are backed up with a .bak-$S
     backup "$CONF/hypr/hyprlock.conf"
     cp "$REPO_DIR/configs/hypr/hyprlock.conf" "$CONF/hypr/"
 
-    for d in kitty tofi dunst; do
+    for d in kitty dunst; do
         backup "$CONF/$d"
         cp -r "$REPO_DIR/configs/$d" "$CONF/"
     done
@@ -234,7 +225,7 @@ if ask "Install configs to ~/.config (existing ones are backed up with a .bak-$S
     cp -r "$REPO_DIR/assets/backgrounds" "$CONF/assets/"
     cp -r "$REPO_DIR/assets/wlogout" "$CONF/assets/"
 
-    # Void-specific files (Lua config split into modules, scripts, Waybar power menu)
+    # Void-specific files (Lua config split into modules, scripts)
     backup "$CONF/hypr/hyprland.lua"
     backup "$CONF/hypr/config"
     backup "$CONF/hypr/hypridle.conf"
@@ -288,7 +279,7 @@ P.fileManager   = "dolphin"
 P.browser       = "firefox"
 P.editor        = P.terminal .. " -e nano"
 P.colorPicker   = "hyprpicker"
-P.menu          = "tofi-drun -c " .. P.home .. "/.config/tofi/configA --drun-launch=true"
+P.menu          = "sh -c 'pkill -x wofi || wofi --show drun'"   -- SUPER+Tab again closes it
 P.scripts       = P.home .. "/.config/hypr/scripts"
 
 -- Wallpaper daemon: swww was renamed to awww upstream, use whichever is installed
@@ -443,7 +434,7 @@ hl.on("hyprland.start", function()
     if P.polkit then hl.exec_cmd(P.polkit) end
     hl.exec_cmd("dunst")
 
-    -- Waybar top status bar (includes right-side power menu button)
+    -- Waybar top status bar
     hl.exec_cmd(P.scripts .. "/bars.sh start")
 
     if P.wp_daemon then
@@ -508,10 +499,10 @@ hl.bind(mainMod .. " + mouse_up",     hl.dsp.focus({ workspace = "e-1" }))
 hl.bind(mainMod .. " + CTRL + right", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mainMod .. " + CTRL + left",  hl.dsp.focus({ workspace = "e-1" }))
 
--- Clipboard, colour picker, lock, power menu, bar
-hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("cliphist list | tofi -c ~/.config/tofi/configV | cliphist decode | wl-copy"))
+-- Clipboard, colour picker, lock, logout menu, bar
+hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("cliphist list | wofi --dmenu --prompt Clipboard --width 700 --cache-file /dev/null | cliphist decode | wl-copy"))
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd(P.colorPicker .. " | wl-copy"))
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(P.scripts .. "/power.sh lock"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("sh -c 'pidof hyprlock || exec hyprlock'"))
 hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd("wlogout"))
 hl.bind("CTRL + ESCAPE", hl.dsp.exec_cmd(P.scripts .. "/bars.sh toggle")) -- show/hide Waybar
 
@@ -587,10 +578,10 @@ for i, c in ipairs(float_classes) do
     })
 end
 
--- Blur behind tofi and dunst (namespaces are "launcher" and "notifications")
+-- Blur behind wofi and dunst (layer namespaces)
 hl.layer_rule({
-    name = "simple-blur-tofi-dunst",
-    match = { namespace = "^(launcher|notifications)$" },
+    name = "simple-blur-wofi-dunst",
+    match = { namespace = "^(wofi|launcher|notifications)$" },
     blur = true,
     ignore_alpha = 0,
 })
@@ -637,47 +628,9 @@ esac
 exec hyprctl dispatch "hl.dsp.dpms({ action = \"$action\" })"
 __EMBED_10__
 
-    cat > "$CONF/hypr/scripts/power.sh" <<'__EMBED_11__'
-#!/bin/sh
-# Power menu & actions for Waybar right-side button and keybinds (Void: runit + elogind).
-# usage: power.sh menu|lock|suspend|logout|reboot|poweroff
-# logout, reboot and poweroff ask for confirmation with tofi.
-
-confirm() {
-    printf 'No\nSì\n' | tofi -c "$HOME/.config/tofi/configV" --prompt-text "$1 " 2>/dev/null | grep -qx 'Sì'
-}
-
-run_action() {
-    case "$1" in
-        lock)     pidof hyprlock >/dev/null || exec hyprlock ;;
-        suspend)  loginctl suspend ;;
-        logout)   confirm "Esci?"      && exec hyprctl dispatch 'hl.dsp.exit()' ;;
-        reboot)   confirm "Riavvia?"   && exec loginctl reboot ;;
-        poweroff) confirm "Spegni?"    && exec loginctl poweroff ;;
-        *)        echo "usage: $0 menu|lock|suspend|logout|reboot|poweroff" >&2; exit 1 ;;
-    esac
-}
-
-if [ "${1:-}" = "menu" ]; then
-    pgrep -x tofi >/dev/null && exit 0
-    choice=$(printf '  Blocca\n  Sospendi\n  Esci\n  Riavvia\n  Spegni\n' \
-        | tofi -c "$HOME/.config/tofi/configV" --prompt-text "Power: " 2>/dev/null)
-    case "$choice" in
-        *Blocca)   run_action lock ;;
-        *Sospendi) run_action suspend ;;
-        *Esci)     run_action logout ;;
-        *Riavvia)  run_action reboot ;;
-        *Spegni)   run_action poweroff ;;
-    esac
-    exit 0
-fi
-
-run_action "${1:-}"
-__EMBED_11__
-
     cat > "$CONF/hypr/scripts/bars.sh" <<'__EMBED_12__'
 #!/bin/sh
-# Top Waybar status bar (with integrated right-side power menu button).
+# Top Waybar status bar.
 # usage: bars.sh start|stop|toggle
 
 start() {
@@ -740,122 +693,206 @@ __EMBED_15__
     sed -i "s/\"format\": \"[^\"]* {}\"/\"format\": \"$(printf '\xef\x8c\xae') {}\"/" "$CONF/waybar/config.jsonc"   # Void logo
     sed -i -e "s#~/.config#$CONF#g" -e 's#assets/logout/assets#assets/wlogout/assets#g' "$CONF/wlogout/style.css"
 
-    # Add "custom/power" to the right end of Waybar and define its click menu
-    awk '
-    BEGIN { in_mr = 0 }
-    { lines[NR] = $0 }
-    END {
-        last_brace = 0
-        for (i = NR; i >= 1; i--) {
-            if (lines[i] ~ /^[[:space:]]*\}[[:space:]]*$/) {
-                last_brace = i
-                break
-            }
-        }
+    # Waybar: cap the window title length (a long title makes the whole bar jump)
+    sed -i '/"hyprland\/window": {/a\        "max-length": 50,\n        "separate-outputs": true,' "$CONF/waybar/config.jsonc"
 
-        for (i = 1; i <= NR; i++) {
-            line = lines[i]
+    # Waybar style: every module is its own rounded pill, so nothing looks broken
+    # when a module is missing (no battery/backlight on a desktop) or empty
+    # (no focused window, empty tray). Also fixes hover/tooltip theming glitches.
+    cat > "$CONF/waybar/style.css" <<'__EMBED_WAYBAR_CSS__'
+* {
+    border: none;
+    border-radius: 0;
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    font-weight: bold;
+    font-size: 14px;
+    min-height: 0;
+}
 
-            if (!in_mr && line ~ /"modules-right"[[:space:]]*:/) {
-                in_mr = 1
-            }
-            if (in_mr && line ~ /\]/) {
-                idx = index(line, "]")
-                before = substr(line, 1, idx - 1)
-                after  = substr(line, idx)
+window#waybar {
+    background: transparent;
+    color: #cdd6f4;
+}
 
-                need_comma = 0
-                if (before ~ /[^[:space:]\[,]/) {
-                    if (before !~ /,[[:space:]]*$/) need_comma = 1
-                } else {
-                    for (j = i - 1; j >= 1; j--) {
-                        tmp = lines[j]
-                        sub(/\/\/.*$/, "", tmp)
-                        if (tmp ~ /[^[:space:]]/) {
-                            if (tmp !~ /[\[ ,][[:space:]]*$/) need_comma = 1
-                            break
-                        }
-                    }
-                }
+/* keep the first/last pill 10px from the screen edge, whatever the module */
+.modules-left  { margin-left: 7px; }
+.modules-right { margin-right: 7px; }
 
-                if (before ~ /[^[:space:]]/) {
-                    sub(/[[:space:]]*$/, "", before)
-                    line = before (need_comma ? ", " : " ") "\"custom/power\"" after
-                } else {
-                    if (need_comma) {
-                        for (j = i - 1; j >= 1; j--) {
-                            tmp = out[j]
-                            sub(/\/\/.*$/, "", tmp)
-                            if (tmp ~ /[^[:space:]]/) {
-                                if (out[j] ~ /\/\//) {
-                                    cpos = index(out[j], "//")
-                                    pre = substr(out[j], 1, cpos - 1)
-                                    post = substr(out[j], cpos)
-                                    sub(/[[:space:]]*$/, "", pre)
-                                    out[j] = pre ", " post
-                                } else {
-                                    sub(/[[:space:]]*$/, "", out[j])
-                                    out[j] = out[j] ","
-                                }
-                                break
-                            }
-                        }
-                    }
-                    out[++n] = "        \"custom/power\""
-                }
-                in_mr = 0
-            }
-
-            if (i == last_brace) {
-                for (j = n; j >= 1; j--) {
-                    tmp = out[j]
-                    sub(/\/\/.*$/, "", tmp)
-                    if (tmp ~ /[^[:space:]]/) {
-                        if (tmp !~ /,[[:space:]]*$/) {
-                            if (out[j] ~ /\/\//) {
-                                cpos = index(out[j], "//")
-                                pre = substr(out[j], 1, cpos - 1)
-                                post = substr(out[j], cpos)
-                                sub(/[[:space:]]*$/, "", pre)
-                                out[j] = pre ", " post
-                            } else {
-                                sub(/[[:space:]]*$/, "", out[j])
-                                out[j] = out[j] ","
-                            }
-                        }
-                        break
-                    }
-                }
-                out[++n] = ""
-                out[++n] = "    \"custom/power\": {"
-                out[++n] = "        \"format\": \"\\uf011\","
-                out[++n] = "        \"tooltip\": true,"
-                out[++n] = "        \"tooltip-format\": \"Power Menu\","
-                out[++n] = "        \"on-click\": \"~/.config/hypr/scripts/power.sh menu\","
-                out[++n] = "        \"on-click-right\": \"wlogout\""
-                out[++n] = "    }"
-            }
-
-            out[++n] = line
-        }
-
-        for (i = 1; i <= n; i++) print out[i]
-    }' "$CONF/waybar/config.jsonc" > "$CONF/waybar/config.jsonc.tmp" && mv "$CONF/waybar/config.jsonc.tmp" "$CONF/waybar/config.jsonc"
-
-    cat >> "$CONF/waybar/style.css" <<'__WAYBAR_POWER_CSS__'
-
-#custom-power {
-    color: #f38ba8;
-    padding: 0 12px;
-    margin: 4px 6px 4px 2px;
+tooltip {
+    background: #1e1e2e;
+    border: 1px solid #313244;
     border-radius: 10px;
 }
 
-#custom-power:hover {
-    background: #313244;
+tooltip label {
     color: #cdd6f4;
+    padding: 2px 4px;
 }
-__WAYBAR_POWER_CSS__
+
+/* pills */
+#clock,
+#workspaces,
+#window,
+#tray,
+#memory,
+#cpu,
+#network,
+#battery,
+#backlight,
+#pulseaudio {
+    background: #1e1e2e;
+    color: #a6adc8;
+    padding: 0 10px;
+    margin: 5px 3px 3px 3px;
+    border-radius: 10px;
+}
+
+/* no focused window: hide the empty pill instead of showing a blank box */
+window#waybar.empty #window {
+    background: transparent;
+    padding: 0;
+    margin: 0;
+}
+
+#window {
+    margin-left: 60px;
+    margin-right: 60px;
+}
+
+/* workspaces */
+#workspaces {
+    padding: 0 4px;
+}
+
+#workspaces button {
+    padding: 0 6px;
+    margin: 2px 1px;
+    color: #555869;
+    background: transparent;
+    background-image: none;
+    border-radius: 10px;
+    box-shadow: none;
+    text-shadow: none;
+    transition: none;
+}
+
+#workspaces button.active {
+    color: #a6adc8;
+}
+
+#workspaces button.urgent {
+    color: #11111b;
+    background: #a6e3a1;
+}
+
+#workspaces button:hover {
+    color: #11111b;
+    background: #cdd6f4;
+    box-shadow: none;
+}
+
+/* tray */
+#tray > .passive {
+    -gtk-icon-effect: dim;
+}
+
+#tray > .needs-attention {
+    -gtk-icon-effect: highlight;
+}
+__EMBED_WAYBAR_CSS__
+
+    # Launcher: wofi, styled like the bar (same palette, same 10px rounding)
+    backup "$CONF/wofi"
+    mkdir -p "$CONF/wofi"
+
+    cat > "$CONF/wofi/config" <<'__EMBED_WOFI_CONF__'
+width=560
+height=420
+location=center
+prompt=Search
+columns=1
+allow_images=true
+image_size=28
+insensitive=true
+no_actions=true
+hide_scroll=true
+matching=fuzzy
+gtk_dark=true
+term=kitty
+__EMBED_WOFI_CONF__
+
+    cat > "$CONF/wofi/style.css" <<'__EMBED_WOFI_CSS__'
+* {
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    font-weight: bold;
+    font-size: 14px;
+}
+
+window {
+    background: transparent;
+}
+
+#outer-box {
+    margin: 0;
+    padding: 10px;
+    background-color: rgba(30, 30, 46, 0.92);
+    border: 2px solid #8aadf4;
+    border-radius: 10px;
+}
+
+#input {
+    margin: 0 0 8px 0;
+    padding: 8px 12px;
+    color: #cdd6f4;
+    background-color: #11111b;
+    border: none;
+    border-radius: 10px;
+    box-shadow: none;
+    outline: none;
+}
+
+#input:focus {
+    border: none;
+    box-shadow: none;
+    outline: none;
+}
+
+#scroll {
+    margin: 0;
+}
+
+#inner-box {
+    margin: 0;
+}
+
+#entry {
+    padding: 6px 10px;
+    margin: 2px 0;
+    color: #a6adc8;
+    background-color: transparent;
+    border: none;
+    border-radius: 10px;
+    outline: none;
+}
+
+#entry:selected {
+    background-color: #8aadf4;
+    outline: none;
+}
+
+#text {
+    margin: 0 8px;
+    color: inherit;
+}
+
+#entry:selected #text {
+    color: #11111b;
+}
+
+#img {
+    margin-right: 6px;
+}
+__EMBED_WOFI_CSS__
 
     # Set Dolphin as default file manager in XDG MIME associations if available
     command -v xdg-mime >/dev/null && xdg-mime default org.kde.dolphin.desktop inode/directory 2>/dev/null || true
@@ -939,5 +976,5 @@ Next steps:
   2. If something looks off:  hyprctl configerrors
   3. Keys: SUPER+Enter terminal, +W browser, +Tab launcher, +E files, +C editor, +Q close,
      +L lock, +V clipboard, +P colour picker, +ESC logout menu, CTRL+ESC show/hide Waybar.
-  4. Top-right power button in Waybar: opens the power menu (lock, suspend, logout, reboot, shutdown; logout/reboot/shutdown ask for confirmation).
+  4. Power menu (lock, suspend, logout, reboot, shutdown): SUPER+ESC (wlogout).
 EOS
