@@ -5,17 +5,23 @@
 # Assumes a working Void + Hyprland + SDDM install. Run as your normal user
 # (it uses sudo for xbps and system files):
 #
-#   bash install.sh          # asks before each section
-#   bash install.sh -y       # no questions
+#   bash install.sh              # asks before each section
+#   bash install.sh -y           # no questions
 #   bash install.sh -y --kb it   # also set the keyboard layout
+#
+# The original repo is cloned next to this script: <script dir>/simple-hyprland
+# (i.e. hypr-void/shell/simple-hyprland when the script lives in hypr-void/shell/).
+# Override with:  SIMPLE_HYPRLAND_DIR=/some/path bash install.sh
 #
 # Packages that are not in your configured xbps repos are skipped and listed
 # at the end; the script never aborts because of a missing package.
 
 set -u
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_URL="https://github.com/gaurav23b/simple-hyprland.git"
-REPO_DIR="$HOME/simple-hyprland"
+REPO_DIR="${SIMPLE_HYPRLAND_DIR:-$SCRIPT_DIR/simple-hyprland}"
+GRIMBLAST_URL="https://raw.githubusercontent.com/hyprwm/contrib/main/grimblast/grimblast"
 CONF="$HOME/.config"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 ASSUME_YES=0
@@ -27,7 +33,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         -y|--yes) ASSUME_YES=1 ;;
         --kb) shift; KB_LAYOUT="${1:-}" ;;
-        -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 1 ;;
     esac
     shift
@@ -118,7 +124,8 @@ if ask "Update the system first (xbps-install -Su)?"; then
 fi
 
 # ---------- 2. core packages ----------
-install_pkgs "core tools (git, curl, jq, fonts, portals, Qt Wayland, polkit, dunst, kitty, Thunar, Firefox)" \
+# grim slurp wl-clipboard jq libnotify are the grimblast dependencies
+install_pkgs "core tools (git, curl, jq, fonts, portals, Qt Wayland, polkit, dunst, kitty, Thunar, Firefox, grimblast deps)" \
     git curl tar xz jq fontconfig noto-fonts-ttf noto-fonts-emoji papirus-icon-theme \
     wl-clipboard grim slurp libnotify polkit-gnome dunst kitty nano Thunar firefox \
     xdg-desktop-portal-hyprland qt5-wayland qt6-wayland
@@ -145,10 +152,10 @@ if id -nG "$USER" | tr ' ' '\n' | grep -qx video; then :; else
 fi
 
 # ---------- 3. utilities ----------
-if ask "Install the utilities (waybar, tofi, cliphist, wallpaper daemon, hyprpicker, hyprlock, hypridle, wlogout, grimblast)?"; then
+if ask "Install the utilities (Waybar, tofi, cliphist, wallpaper daemon, hyprpicker, hyprlock, hypridle, wlogout)?"; then
     ASSUME_SAVE=$ASSUME_YES; ASSUME_YES=1   # already confirmed as a group
-    install_pkgs "waybar, tofi, cliphist, hyprpicker, hyprlock, hypridle, wlogout, grimblast" \
-        waybar tofi cliphist hyprpicker hyprlock hypridle wlogout grimblast
+    install_pkgs "Waybar, tofi, cliphist, hyprpicker, hyprlock, hypridle, wlogout" \
+        Waybar tofi cliphist hyprpicker hyprlock hypridle wlogout
     install_first awww swww      # swww was renamed to awww upstream
     ASSUME_YES=$ASSUME_SAVE
 
@@ -158,8 +165,19 @@ if ask "Install the utilities (waybar, tofi, cliphist, wallpaper daemon, hyprpic
     fi
 fi
 
-# ---------- 4. fonts ----------
-if ask "Install JetBrainsMono Nerd Font (used by waybar, kitty, tofi, wlogout) to ~/.local/share/fonts?"; then
+# ---------- 4. grimblast (manual install, like the Void docs) ----------
+if ask "Install grimblast to ~/.local/bin (downloaded from hyprwm/contrib)?"; then
+    mkdir -p "$HOME/.local/bin"
+    if curl -fL --retry 3 -o "$HOME/.local/bin/grimblast" "$GRIMBLAST_URL"; then
+        chmod +x "$HOME/.local/bin/grimblast"
+        ok "installed ~/.local/bin/grimblast"
+    else
+        warn "could not download grimblast from $GRIMBLAST_URL"
+    fi
+fi
+
+# ---------- 5. fonts ----------
+if ask "Install JetBrainsMono Nerd Font (used by Waybar, kitty, tofi, wlogout) to ~/.local/share/fonts?"; then
     if fc-list 2>/dev/null | grep -qi 'JetBrainsMono Nerd'; then
         ok "JetBrainsMono Nerd Font already installed"
     else
@@ -176,42 +194,115 @@ if ask "Install JetBrainsMono Nerd Font (used by waybar, kitty, tofi, wlogout) t
     fi
 fi
 
-# ---------- 5. get the original repo (assets + unchanged configs) ----------
-info "Fetching the original simple-hyprland repo for assets and unchanged configs"
+# ---------- 6. get the original repo (assets + unchanged configs) ----------
+info "Fetching the original simple-hyprland repo into $REPO_DIR"
 if [ -d "$REPO_DIR/.git" ]; then
     git -C "$REPO_DIR" pull --ff-only >/dev/null 2>&1 || warn "could not update $REPO_DIR, using what is there"
 else
     git clone --depth 1 "$REPO_URL" "$REPO_DIR" || die "could not clone $REPO_URL"
 fi
 
-# ---------- 6. configs ----------
+# ---------- 7. configs ----------
 if ask "Install configs to ~/.config (existing ones are backed up with a .bak-$STAMP suffix)?"; then
-    mkdir -p "$CONF/hypr/scripts" "$HOME/.local/bin"
+    mkdir -p "$CONF/hypr" "$HOME/.local/bin"
 
-    # Hyprland (Lua), hypridle, hyprlock
+    # Things taken from the original repo
+    backup "$CONF/hypr/hyprlock.conf"
+    cp "$REPO_DIR/configs/hypr/hyprlock.conf" "$CONF/hypr/"
+
+    for d in kitty tofi dunst; do
+        backup "$CONF/$d"
+        cp -r "$REPO_DIR/configs/$d" "$CONF/"
+    done
+
+    backup "$CONF/waybar"
+    cp -r "$REPO_DIR/configs/waybar" "$CONF/"
+    backup "$CONF/wlogout"
+    cp -r "$REPO_DIR/configs/wlogout" "$CONF/"
+
+    mkdir -p "$CONF/assets"
+    cp -r "$REPO_DIR/assets/backgrounds" "$CONF/assets/"
+    cp -r "$REPO_DIR/assets/wlogout" "$CONF/assets/"
+
+    # Void-specific files (Lua config split into modules, scripts, power bar)
     backup "$CONF/hypr/hyprland.lua"
-    cat > "$CONF/hypr/hyprland.lua" <<'HYPRLAND_LUA_EOF'
--- Simple Hyprland: Void Linux / Hyprland 0.55+ (Lua) port
--- Original (hyprlang, Arch): https://github.com/gaurav23b/simple-hyprland
--- Check for problems after editing with:  hyprctl configerrors
+    backup "$CONF/hypr/config"
+    backup "$CONF/hypr/hypridle.conf"
+    mkdir -p "$CONF/hypr/config" "$CONF/hypr/scripts"
 
-local home = os.getenv("HOME")
+    cat > "$CONF/hypr/hyprland.lua" <<'__EMBED_0__'
+-- Simple Hyprland: Void Linux / Hyprland 0.55+ (Lua)
+-- Entry point: each piece of the config lives in ~/.config/hypr/config/*.lua
+-- After editing:  hyprctl reload   and   hyprctl configerrors
+--
+--   programs.lua   shared variables (terminal, launcher, wallpaper tool, ...)
+--   monitors.lua   outputs
+--   env.lua        environment variables
+--   appearance.lua gaps, borders, blur, animations, layouts
+--   input.lua      keyboard, touchpad, gestures
+--   autostart.lua  programs started with Hyprland
+--   keybinds.lua   ALL key bindings
+--   rules.lua      window / layer rules (loaded last on purpose)
 
-local function exists(path)
+require("config.programs")
+require("config.monitors")
+require("config.env")
+require("config.appearance")
+require("config.input")
+require("config.autostart")
+require("config.keybinds")
+require("config.rules")
+__EMBED_0__
+
+    cat > "$CONF/hypr/config/programs.lua" <<'__EMBED_1__'
+-- Shared variables, returned as a table: local P = require("config.programs")
+local P = {}
+
+P.home = os.getenv("HOME")
+
+function P.exists(path)
     local f = io.open(path, "r")
     if f then f:close() return true end
     return false
 end
 
-local function first_existing(paths)
+function P.first_existing(paths)
     for _, p in ipairs(paths) do
-        if exists(p) then return p end
+        if P.exists(p) then return p end
     end
 end
 
-------------------
----- MONITORS ----
-------------------
+-- Programs
+P.terminal      = "kitty"
+P.fileManager   = "thunar"
+P.browser       = "firefox"
+P.editor        = P.terminal .. " -e nano"
+P.colorPicker   = "hyprpicker"
+P.menu          = "tofi-drun -c " .. P.home .. "/.config/tofi/configA --drun-launch=true"
+P.scripts       = P.home .. "/.config/hypr/scripts"
+
+-- Wallpaper daemon: swww was renamed to awww upstream, use whichever is installed
+if P.exists("/usr/bin/awww-daemon") then
+    P.wp_daemon, P.wp_client = "awww-daemon", "awww"
+elseif P.exists("/usr/bin/swww-daemon") then
+    P.wp_daemon, P.wp_client = "swww-daemon", "swww"
+end
+P.wp_args       = " --transition-fps 255 --transition-type outer --transition-duration 0.8"
+P.wallpaper     = P.home .. "/.config/assets/backgrounds/cat_leaves.png"
+P.wallpaper_alt = P.home .. "/.config/assets/backgrounds/dark-cat-rosewater.png"
+
+-- Polkit agent: first one found wins
+P.polkit = P.first_existing({
+    "/usr/libexec/polkit-gnome-authentication-agent-1",
+    "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1",
+    "/usr/lib/polkit-kde-authentication-agent-1",
+    "/usr/libexec/hyprpolkitagent",
+})
+
+return P
+__EMBED_1__
+
+    cat > "$CONF/hypr/config/monitors.lua" <<'__EMBED_2__'
 -- https://wiki.hypr.land/configuring/core/monitors/
 hl.monitor({
     output = "",
@@ -219,39 +310,12 @@ hl.monitor({
     position = "auto",
     scale = 1,
 })
+__EMBED_2__
 
----------------------
----- MY PROGRAMS ----
----------------------
-local terminal    = "kitty"
-local fileManager = "thunar"
-local browser     = "firefox"
-local editor      = terminal .. " -e nano"
-local menu        = "tofi-drun -c " .. home .. "/.config/tofi/configA --drun-launch=true"
-local colorPicker = "hyprpicker"
+    cat > "$CONF/hypr/config/env.lua" <<'__EMBED_3__'
+local P = require("config.programs")
 
--- Wallpaper daemon: swww was renamed to awww upstream, use whichever is installed
-local wp_daemon, wp_client
-if exists("/usr/bin/awww-daemon") then
-    wp_daemon, wp_client = "awww-daemon", "awww"
-elseif exists("/usr/bin/swww-daemon") then
-    wp_daemon, wp_client = "swww-daemon", "swww"
-end
-local wp_args = " --transition-fps 255 --transition-type outer --transition-duration 0.8"
-local wallpaper = home .. "/.config/assets/backgrounds/cat_leaves.png"
-
--- Polkit agent: first one found wins
-local polkit = first_existing({
-    "/usr/libexec/polkit-gnome-authentication-agent-1",
-    "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1",
-    "/usr/lib/polkit-kde-authentication-agent-1",
-    "/usr/libexec/hyprpolkitagent",
-})
-
--------------------------------
----- ENVIRONMENT VARIABLES ----
--------------------------------
-hl.env("PATH", home .. "/.local/bin:" .. (os.getenv("PATH") or "/usr/local/bin:/usr/bin"))
+hl.env("PATH", P.home .. "/.local/bin:" .. (os.getenv("PATH") or "/usr/local/bin:/usr/bin"))
 
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
@@ -276,34 +340,9 @@ hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 
 -- NVIDIA users: add LIBVA_DRIVER_NAME=nvidia, GBM_BACKEND=nvidia-drm,
 -- __GLX_VENDOR_LIBRARY_NAME=nvidia, NVD_BACKEND=direct with hl.env() here.
+__EMBED_3__
 
--------------------
----- AUTOSTART ----
--------------------
-hl.on("hyprland.start", function()
-    -- no systemd on Void: just export the Wayland vars to dbus-activated services
-    hl.exec_cmd("dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
-
-    -- PipeWire (wireplumber + pipewire-pulse are loaded via /etc/pipewire/pipewire.conf.d by the installer)
-    hl.exec_cmd("sh -c 'pgrep -x pipewire >/dev/null || exec pipewire'")
-
-    if polkit then hl.exec_cmd(polkit) end
-    hl.exec_cmd("dunst")
-    hl.exec_cmd("waybar")
-
-    if wp_daemon then
-        hl.exec_cmd(wp_daemon)
-        hl.exec_cmd("sh -c 'sleep 1; " .. wp_client .. " img " .. wallpaper .. wp_args .. "'")
-    end
-
-    hl.exec_cmd("wl-paste --type text --watch cliphist store")
-    hl.exec_cmd("wl-paste --type image --watch cliphist store")
-    hl.exec_cmd("hypridle")
-end)
-
------------------------
----- LOOK AND FEEL ----
------------------------
+    cat > "$CONF/hypr/config/appearance.lua" <<'__EMBED_4__'
 hl.config({
     general = {
         gaps_in = 5,
@@ -361,10 +400,9 @@ hl.animation({ leaf = "border",      enabled = true, speed = 1,  bezier = "liner
 hl.animation({ leaf = "borderangle", enabled = true, speed = 30, bezier = "liner",  style = "loop" })
 hl.animation({ leaf = "fade",        enabled = true, speed = 10, bezier = "default" })
 hl.animation({ leaf = "workspaces",  enabled = true, speed = 5,  bezier = "wind" })
+__EMBED_4__
 
----------------
----- INPUT ----
----------------
+    cat > "$CONF/hypr/config/input.lua" <<'__EMBED_5__'
 hl.config({
     input = {
         kb_layout = "us", -- e.g. "it", "de", "fr"
@@ -385,18 +423,46 @@ hl.gesture({
     direction = "horizontal",
     action = "workspace",
 })
+__EMBED_5__
 
----------------------
----- KEYBINDINGS ----
----------------------
+    cat > "$CONF/hypr/config/autostart.lua" <<'__EMBED_6__'
+local P = require("config.programs")
+
+hl.on("hyprland.start", function()
+    -- no systemd on Void: just export the Wayland vars to dbus-activated services
+    hl.exec_cmd("dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE")
+
+    -- PipeWire (wireplumber + pipewire-pulse are loaded via /etc/pipewire/pipewire.conf.d by the installer)
+    hl.exec_cmd("sh -c 'pgrep -x pipewire >/dev/null || exec pipewire'")
+
+    if P.polkit then hl.exec_cmd(P.polkit) end
+    hl.exec_cmd("dunst")
+
+    -- Waybar: top status bar + left power bar
+    hl.exec_cmd(P.scripts .. "/bars.sh start")
+
+    if P.wp_daemon then
+        hl.exec_cmd(P.wp_daemon)
+        hl.exec_cmd("sh -c 'sleep 1; " .. P.wp_client .. " img " .. P.wallpaper .. P.wp_args .. "'")
+    end
+
+    hl.exec_cmd("wl-paste --type text --watch cliphist store")
+    hl.exec_cmd("wl-paste --type image --watch cliphist store")
+    hl.exec_cmd("hypridle")
+end)
+__EMBED_6__
+
+    cat > "$CONF/hypr/config/keybinds.lua" <<'__EMBED_7__'
+-- All key bindings live here.
+local P = require("config.programs")
 local mainMod = "SUPER"
 
 -- Programs
-hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))
-hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(browser))
-hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(editor))
-hl.bind(mainMod .. " + F", hl.dsp.exec_cmd(fileManager))
-hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(menu))
+hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(P.terminal))
+hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(P.browser))
+hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(P.editor))
+hl.bind(mainMod .. " + F", hl.dsp.exec_cmd(P.fileManager))
+hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(P.menu))
 -- hl.bind(mainMod .. " + O", hl.dsp.exec_cmd("obsidian"))
 -- hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("jome -d | wl-copy")) -- emoji picker
 
@@ -412,11 +478,21 @@ hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
 hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
 hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
 
--- Workspaces: SUPER + [1-0] switch, SUPER + SHIFT + [1-0] move window
+-- Resize with the keyboard
+hl.bind(mainMod .. " + SHIFT + right", hl.dsp.window.resize({ x =  30, y =   0, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + left",  hl.dsp.window.resize({ x = -30, y =   0, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + up",    hl.dsp.window.resize({ x =   0, y = -30, relative = true }), { repeating = true })
+hl.bind(mainMod .. " + SHIFT + down",  hl.dsp.window.resize({ x =   0, y =  30, relative = true }), { repeating = true })
+
+-- Move/resize with the mouse
+hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
+hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+-- Workspaces: SUPER + [1-0] switch, SUPER + SHIFT + [1-0] move the window there
 for i = 1, 10 do
     local key = i % 10
-    hl.bind(mainMod .. " + " .. key,            hl.dsp.focus({ workspace = i }))
-    hl.bind(mainMod .. " + SHIFT + " .. key,    hl.dsp.window.move({ workspace = i }))
+    hl.bind(mainMod .. " + " .. key,           hl.dsp.focus({ workspace = i }))
+    hl.bind(mainMod .. " + SHIFT + " .. key,   hl.dsp.window.move({ workspace = i }))
 end
 
 -- Scratchpad
@@ -426,71 +502,60 @@ hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:mag
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
 
--- Move/resize windows with the mouse
-hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
-hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
-
--- Resize with the keyboard
-hl.bind(mainMod .. " + SHIFT + right", hl.dsp.window.resize({ x =  30, y =   0, relative = true }), { repeating = true })
-hl.bind(mainMod .. " + SHIFT + left",  hl.dsp.window.resize({ x = -30, y =   0, relative = true }), { repeating = true })
-hl.bind(mainMod .. " + SHIFT + up",    hl.dsp.window.resize({ x =   0, y = -30, relative = true }), { repeating = true })
-hl.bind(mainMod .. " + SHIFT + down",  hl.dsp.window.resize({ x =   0, y =  30, relative = true }), { repeating = true })
-
--- Clipboard history, colour picker, lock, logout menu, toggle waybar
+-- Clipboard, colour picker, lock, power menu, bars
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("cliphist list | tofi -c ~/.config/tofi/configV | cliphist decode | wl-copy"))
-hl.bind(mainMod .. " + P", hl.dsp.exec_cmd(colorPicker .. " | wl-copy"))
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("hyprlock"))
+hl.bind(mainMod .. " + P", hl.dsp.exec_cmd(P.colorPicker .. " | wl-copy"))
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(P.scripts .. "/power.sh lock"))
 hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd("wlogout"))
-hl.bind("CTRL + ESCAPE", hl.dsp.exec_cmd("pkill waybar || waybar"))
+hl.bind("CTRL + ESCAPE", hl.dsp.exec_cmd(P.scripts .. "/bars.sh toggle")) -- show/hide both Waybar bars
 
-if wp_client then
-    hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(wp_client .. " img " .. home ..
-        "/.config/assets/backgrounds/dark-cat-rosewater.png" .. wp_args))
+if P.wp_client then
+    hl.bind(mainMod .. " + N", hl.dsp.exec_cmd(P.wp_client .. " img " .. P.wallpaper_alt .. P.wp_args))
 end
 
--- Screenshots (grimblast; the installer provides a fallback if the package is missing)
-hl.bind("Print",                    hl.dsp.exec_cmd("grimblast --notify copysave screen"))
+-- Screenshots
+hl.bind("Print",                     hl.dsp.exec_cmd("grimblast --notify copysave screen"))
 hl.bind(mainMod .. " + Print",       hl.dsp.exec_cmd("grimblast --notify copysave active"))
 hl.bind(mainMod .. " + ALT + Print", hl.dsp.exec_cmd("grimblast --notify copysave area"))
 
 -- Volume, media and brightness
-hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("pamixer -i 5"),                   { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("pamixer -d 5"),                   { locked = true, repeating = true })
-hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("pamixer -t"),                     { locked = true })
-hl.bind("XF86AudioMicMute",      hl.dsp.exec_cmd("pamixer --default-source -t"),    { locked = true })
-hl.bind("XF86AudioPlay",         hl.dsp.exec_cmd("playerctl play-pause"),           { locked = true })
-hl.bind("XF86AudioPause",        hl.dsp.exec_cmd("playerctl play-pause"),           { locked = true })
-hl.bind("XF86AudioNext",         hl.dsp.exec_cmd("playerctl next"),                 { locked = true })
-hl.bind("XF86AudioPrev",         hl.dsp.exec_cmd("playerctl previous"),             { locked = true })
-hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl s +5%"),            { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl s 5%-"),            { locked = true, repeating = true })
+hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("pamixer -i 5"),                { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("pamixer -d 5"),                { locked = true, repeating = true })
+hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("pamixer -t"),                  { locked = true })
+hl.bind("XF86AudioMicMute",      hl.dsp.exec_cmd("pamixer --default-source -t"), { locked = true })
+hl.bind("XF86AudioPlay",         hl.dsp.exec_cmd("playerctl play-pause"),        { locked = true })
+hl.bind("XF86AudioPause",        hl.dsp.exec_cmd("playerctl play-pause"),        { locked = true })
+hl.bind("XF86AudioNext",         hl.dsp.exec_cmd("playerctl next"),              { locked = true })
+hl.bind("XF86AudioPrev",         hl.dsp.exec_cmd("playerctl previous"),          { locked = true })
+hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("brightnessctl s +5%"),         { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl s 5%-"),         { locked = true, repeating = true })
+__EMBED_7__
 
---------------------------------
----- WINDOWS AND WORKSPACES ----
---------------------------------
--- Rules are last on purpose: if a rule key is wrong on your Hyprland version,
--- everything above has already loaded. Use `hyprctl clients` to find classes.
+    cat > "$CONF/hypr/config/rules.lua" <<'__EMBED_8__'
+-- Window and layer rules. Loaded last on purpose: if a rule key is wrong on
+-- your Hyprland version, everything else has already loaded.
+-- Use `hyprctl clients` to find window classes.
 
 local opacity_rules = {
-    { "firefox",                                    "0.90 0.90" },
-    { "Code",                                       "0.80 0.80" },
-    { "code-url-handler",                           "0.80 0.80" },
-    { "obsidian",                                   "0.80 0.80" },
-    { "kitty",                                      "0.80 0.80" },
-    { "[Tt]hunar",                                  "0.80 0.80" },
-    { "org.kde.ark",                                "0.80 0.80" },
-    { "nwg-look",                                   "0.80 0.80" },
-    { "qt5ct",                                      "0.80 0.80" },
-    { "qt6ct",                                      "0.80 0.80" },
-    { "kvantummanager",                             "0.80 0.80" },
-    { "pavucontrol",                                "0.80 0.70" },
-    { "blueman-manager",                            "0.80 0.70" },
-    { "nm-connection-editor",                       "0.80 0.70" },
-    { "polkit-gnome-authentication-agent-1",        "0.80 0.70" },
-    { "org.kde.polkit-kde-authentication-agent-1",  "0.80 0.70" },
-    { "org.freedesktop.impl.portal.desktop.gtk",    "0.80 0.70" },
+    { "firefox",                                      "0.90 0.90" },
+    { "Code",                                         "0.80 0.80" },
+    { "code-url-handler",                             "0.80 0.80" },
+    { "obsidian",                                     "0.80 0.80" },
+    { "kitty",                                        "0.80 0.80" },
+    { "[Tt]hunar",                                    "0.80 0.80" },
+    { "org.kde.ark",                                  "0.80 0.80" },
+    { "nwg-look",                                     "0.80 0.80" },
+    { "qt5ct",                                        "0.80 0.80" },
+    { "qt6ct",                                        "0.80 0.80" },
+    { "kvantummanager",                               "0.80 0.80" },
+    { "pavucontrol",                                  "0.80 0.70" },
+    { "blueman-manager",                              "0.80 0.70" },
+    { "nm-connection-editor",                         "0.80 0.70" },
+    { "polkit-gnome-authentication-agent-1",          "0.80 0.70" },
+    { "org.kde.polkit-kde-authentication-agent-1",    "0.80 0.70" },
+    { "org.freedesktop.impl.portal.desktop.gtk",      "0.80 0.70" },
     { "org.freedesktop.impl.portal.desktop.hyprland", "0.80 0.70" },
-    { "Spotify",                                    "0.70 0.70" },
+    { "Spotify",                                      "0.70 0.70" },
 }
 
 for i, r in ipairs(opacity_rules) do
@@ -523,13 +588,9 @@ hl.layer_rule({
     blur = true,
     ignore_alpha = 0,
 })
-HYPRLAND_LUA_EOF
-    if [ -n "$KB_LAYOUT" ]; then
-        sed -i "s/kb_layout = \"us\"/kb_layout = \"$KB_LAYOUT\"/" "$CONF/hypr/hyprland.lua"
-    fi
+__EMBED_8__
 
-    backup "$CONF/hypr/hypridle.conf"
-    cat > "$CONF/hypr/hypridle.conf" <<'HYPRIDLE_EOF'
+    cat > "$CONF/hypr/hypridle.conf" <<'__EMBED_9__'
 general {
     lock_cmd = pidof hyprlock || hyprlock       # avoid starting multiple hyprlock instances
     before_sleep_cmd = loginctl lock-session    # lock before suspend
@@ -557,9 +618,9 @@ listener {
     timeout = 900                               # 15min
     on-timeout = loginctl suspend               # elogind suspend
 }
-HYPRIDLE_EOF
+__EMBED_9__
 
-    cat > "$CONF/hypr/scripts/dpms.sh" <<'DPMS_EOF'
+    cat > "$CONF/hypr/scripts/dpms.sh" <<'__EMBED_10__'
 #!/bin/sh
 # usage: dpms.sh on|off  (Hyprland 0.55+ Lua dispatcher)
 case "$1" in
@@ -568,28 +629,147 @@ case "$1" in
     *)   echo "usage: $0 on|off" >&2; exit 1 ;;
 esac
 exec hyprctl dispatch "hl.dsp.dpms({ action = \"$action\" })"
-DPMS_EOF
-    chmod +x "$CONF/hypr/scripts/dpms.sh"
+__EMBED_10__
 
-    backup "$CONF/hypr/hyprlock.conf"
-    cp "$REPO_DIR/configs/hypr/hyprlock.conf" "$CONF/hypr/"
+    cat > "$CONF/hypr/scripts/power.sh" <<'__EMBED_11__'
+#!/bin/sh
+# Power actions for the left Waybar bar and keybinds (Void: runit + elogind).
+# usage: power.sh lock|suspend|logout|reboot|poweroff
+# logout, reboot and poweroff ask for confirmation with tofi.
 
-    # Unchanged apps: kitty, tofi, dunst
-    for d in kitty tofi dunst; do
-        backup "$CONF/$d"
-        cp -r "$REPO_DIR/configs/$d" "$CONF/"
-    done
+confirm() {
+    printf 'No\nSì\n' | tofi -c "$HOME/.config/tofi/configV" --prompt-text "$1 " 2>/dev/null | grep -qx 'Sì'
+}
 
-    # Waybar (+ Void tweaks: Void logo, backlight device autodetect)
-    backup "$CONF/waybar"
-    cp -r "$REPO_DIR/configs/waybar" "$CONF/"
-    sed -i '/"device": "intel_backlight",/d' "$CONF/waybar/config.jsonc"
-    sed -i "s/\"format\": \"[^\"]* {}\"/\"format\": \"$(printf '\xef\x8c\xae') {}\"/" "$CONF/waybar/config.jsonc"
+case "$1" in
+    lock)     pidof hyprlock >/dev/null || exec hyprlock ;;
+    suspend)  loginctl suspend ;;
+    logout)   confirm "Esci?"      && exec hyprctl dispatch 'hl.dsp.exit()' ;;
+    reboot)   confirm "Riavvia?"   && exec loginctl reboot ;;
+    poweroff) confirm "Spegni?"    && exec loginctl poweroff ;;
+    *)        echo "usage: $0 lock|suspend|logout|reboot|poweroff" >&2; exit 1 ;;
+esac
+__EMBED_11__
 
-    # Wlogout (+ elogind actions, fixed asset paths)
-    backup "$CONF/wlogout"
-    cp -r "$REPO_DIR/configs/wlogout" "$CONF/"
-    cat > "$CONF/wlogout/layout" <<'WLOGOUT_EOF'
+    cat > "$CONF/hypr/scripts/bars.sh" <<'__EMBED_12__'
+#!/bin/sh
+# Waybar bars: the top status bar and the left power bar.
+# usage: bars.sh start|stop|toggle
+cfg="$HOME/.config/waybar"
+
+start() {
+    waybar >/dev/null 2>&1 &
+    waybar -c "$cfg/power-bar.jsonc" -s "$cfg/power-bar.css" >/dev/null 2>&1 &
+}
+
+case "$1" in
+    start)  pgrep -x waybar >/dev/null || start ;;
+    stop)   pkill -x waybar ;;
+    toggle) if pgrep -x waybar >/dev/null; then pkill -x waybar; else start; fi ;;
+    *)      echo "usage: $0 start|stop|toggle" >&2; exit 1 ;;
+esac
+__EMBED_12__
+
+    cat > "$CONF/waybar/power-bar.jsonc" <<'__EMBED_13__'
+{
+    // Left power bar. Started by ~/.config/hypr/scripts/bars.sh
+    "layer": "top",
+    "position": "left",
+    "width": 46,
+    "mode": "dock",
+    "exclusive": true,
+    "passthrough": false,
+    "gtk-layer-shell": true,
+
+    "modules-center": [
+        "custom/lock",
+        "custom/suspend",
+        "custom/logout",
+        "custom/reboot",
+        "custom/poweroff"
+    ],
+
+    "custom/lock": {
+        "format": "\uf023",
+        "tooltip-format": "Blocca",
+        "tooltip": true,
+        "on-click": "~/.config/hypr/scripts/power.sh lock"
+    },
+    "custom/suspend": {
+        "format": "\uf186",
+        "tooltip-format": "Sospendi",
+        "tooltip": true,
+        "on-click": "~/.config/hypr/scripts/power.sh suspend"
+    },
+    "custom/logout": {
+        "format": "\uf08b",
+        "tooltip-format": "Esci",
+        "tooltip": true,
+        "on-click": "~/.config/hypr/scripts/power.sh logout"
+    },
+    "custom/reboot": {
+        "format": "\uf021",
+        "tooltip-format": "Riavvia",
+        "tooltip": true,
+        "on-click": "~/.config/hypr/scripts/power.sh reboot"
+    },
+    "custom/poweroff": {
+        "format": "\uf011",
+        "tooltip-format": "Spegni",
+        "tooltip": true,
+        "on-click": "~/.config/hypr/scripts/power.sh poweroff"
+    }
+}
+__EMBED_13__
+
+    cat > "$CONF/waybar/power-bar.css" <<'__EMBED_14__'
+* {
+    border: none;
+    border-radius: 0;
+    font-family: JetBrainsMono Nerd Font, monospace;
+    font-weight: bold;
+    font-size: 16px;
+    min-height: 0;
+}
+
+window#waybar {
+    background: transparent;
+    color: #cdd6f4;
+}
+
+#custom-lock,
+#custom-suspend,
+#custom-logout,
+#custom-reboot,
+#custom-poweroff {
+    background: #1e1e2e;
+    color: #a6adc8;
+    padding: 10px 0px;
+    margin: 4px 5px;
+    border-radius: 10px;
+}
+
+#custom-reboot  { color: #fab387; }
+#custom-poweroff { color: #f38ba8; }
+
+#custom-lock:hover,
+#custom-suspend:hover,
+#custom-logout:hover,
+#custom-reboot:hover,
+#custom-poweroff:hover {
+    background: #cdd6f4;
+    color: #11111b;
+}
+
+tooltip {
+    background: #1e1e2e;
+    border: 1px solid #a6adc8;
+    border-radius: 10px;
+}
+tooltip label { color: #cdd6f4; }
+__EMBED_14__
+
+    cat > "$CONF/wlogout/layout" <<'__EMBED_15__'
 {
     "label" : "exit",
     "action" : "",
@@ -626,67 +806,18 @@ DPMS_EOF
     "text" : "Reboot",
     "keybind" : "r"
 }
-WLOGOUT_EOF
+__EMBED_15__
+
+
+    chmod +x "$CONF/hypr/scripts/"*.sh
+
+    # Patches on top of the original files
+    [ -n "$KB_LAYOUT" ] && sed -i "s/kb_layout = \"us\"/kb_layout = \"$KB_LAYOUT\"/" "$CONF/hypr/config/input.lua"
+    sed -i '/"device": "intel_backlight",/d' "$CONF/waybar/config.jsonc"
+    sed -i "s/\"format\": \"[^\"]* {}\"/\"format\": \"$(printf '\xef\x8c\xae') {}\"/" "$CONF/waybar/config.jsonc"   # Void logo
     sed -i -e "s#~/.config#$CONF#g" -e 's#assets/logout/assets#assets/wlogout/assets#g' "$CONF/wlogout/style.css"
 
-    # Assets (wallpapers, wlogout icons)
-    mkdir -p "$CONF/assets"
-    cp -r "$REPO_DIR/assets/backgrounds" "$CONF/assets/"
-    cp -r "$REPO_DIR/assets/wlogout" "$CONF/assets/"
-
-    ok "configs installed"
-fi
-
-# ---------- 7. grimblast fallback ----------
-if ! command -v grimblast >/dev/null 2>&1; then
-    if ask "grimblast is not installed: add a small compatible fallback script to ~/.local/bin?"; then
-        mkdir -p "$HOME/.local/bin"
-        cat > "$HOME/.local/bin/grimblast" <<'GRIMBLAST_EOF'
-#!/bin/sh
-# Minimal grimblast-compatible fallback (grim + slurp + jq + wl-clipboard).
-# usage: grimblast [--notify] [--cursor] [--freeze] copy|save|copysave screen|active|area
-notify=0; cursor=""
-while [ $# -gt 0 ]; do
-    case "$1" in
-        --notify) notify=1 ;;
-        --cursor) cursor="-c" ;;
-        --freeze) ;;
-        -*) ;;
-        *) break ;;
-    esac
-    shift
-done
-action="${1:-copysave}"; target="${2:-screen}"
-
-geom=""
-case "$target" in
-    area)   geom=$(slurp -d) || exit 1 ;;
-    active) geom=$(hyprctl activewindow -j | jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"') || exit 1 ;;
-    screen) ;;
-    *) echo "unknown target: $target" >&2; exit 1 ;;
-esac
-
-tmp=$(mktemp --suffix=.png)
-trap 'rm -f "$tmp"' EXIT
-if [ -n "$geom" ]; then grim $cursor -g "$geom" "$tmp"; else grim $cursor "$tmp"; fi || exit 1
-
-msg=""
-case "$action" in *copy*) wl-copy --type image/png < "$tmp"; msg="copied to clipboard" ;; esac
-case "$action" in
-    *save*)
-        dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
-        mkdir -p "$dir"
-        file="$dir/$(date +%F_%H-%M-%S).png"
-        cp "$tmp" "$file"
-        msg="${msg:+$msg, }saved to $file"
-        ;;
-esac
-[ "$notify" = 1 ] && notify-send -i "$tmp" "Screenshot" "$msg"
-exit 0
-GRIMBLAST_EOF
-        chmod +x "$HOME/.local/bin/grimblast"
-        ok "installed ~/.local/bin/grimblast (needs grim, slurp, jq, wl-clipboard, libnotify)"
-    fi
+    ok "configs installed (Hyprland entry point: ~/.config/hypr/hyprland.lua, keybinds: ~/.config/hypr/config/keybinds.lua)"
 fi
 
 # ---------- 8. theming ----------
@@ -764,5 +895,6 @@ Next steps:
   1. Log out and pick the Hyprland session in SDDM (or run `hyprctl reload` inside a running session).
   2. If something looks off:  hyprctl configerrors
   3. Keys: SUPER+T terminal, +B browser, +A launcher, +F files, +C editor, +Q close,
-     +L lock, +V clipboard, +P colour picker, +ESC logout menu, CTRL+ESC toggle waybar.
+     +L lock, +V clipboard, +P colour picker, +ESC logout menu, CTRL+ESC show/hide the bars.
+  4. Left bar: lock, suspend, logout, reboot, shutdown (logout/reboot/shutdown ask for confirmation).
 EOS
