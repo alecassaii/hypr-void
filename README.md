@@ -88,6 +88,7 @@ After the installation you can log in on the `sddm` screen with your user and pa
 
 If you enabled autologin, you'll go straight into Hyprland at the next boot; and if the script switched you away from a running graphical session, reboot or login over ssh or another tty to make sure everything is applied.
 
+## Shell
 You can install a beautiful shell via an install script. Just go inside the `shell/` directory and run these commands:
 ```bash
 chmod +x install.sh
@@ -97,3 +98,6 @@ You can see some install options by typing:
 ```bash
 ./install.sh -h    # or --help
 ```
+
+## SDDM theme
+I suggest using [purple_leaves.conf](https://github.com/Keyitdev/sddm-astronaut-theme/blob/master/Themes/purple_leaves.conf) from the themes in [this repository](https://github.com/Keyitdev/sddm-astronaut-theme). The steps on how to apply the theme is in the repo README.
