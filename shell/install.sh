@@ -3,18 +3,6 @@
 # Simple Hyprland for Void Linux
 # Hyprland >= 0.55 · Lua config · runit / elogind
 #==============================================================================
-#
-# Usage: ./install.sh [options]
-# 	
-#	-y -> doesn't ask for permission
-#	--kb <it, us, de, ...> set keyboard layout
-#
-#
-#
-#
-#
-#
-#
 
 set -u
 
@@ -29,12 +17,32 @@ KB_LAYOUT=""
 MISSING=()
 NOTES=()
 
+usage() {
+    cat <<EOF
+Simple Hyprland for Void Linux (Hyprland >= 0.55 · Lua config · runit / elogind)
+
+Usage: $(basename "$0") [options]
+
+Options:
+  -y, --yes              Run non-interactively (assume "yes" to all prompts)
+      --kb <layout>      Set keyboard layout (e.g. us, it, de, fr)
+  -h, --help             Show this help message and exit
+EOF
+}
+
 while [ $# -gt 0 ]; do
     case "$1" in
         -y|--yes) ASSUME_YES=1 ;;
-        --kb) shift; KB_LAYOUT="${1:-}" ;;
-        -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
-        *) echo "unknown option: $1" >&2; exit 1 ;;
+        --kb)
+            if [ -z "${2:-}" ]; then
+                echo "error: --kb requires a layout argument (e.g. --kb it)" >&2
+                exit 1
+            fi
+            KB_LAYOUT="$2"
+            shift
+            ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "unknown option: $1" >&2; usage >&2; exit 1 ;;
     esac
     shift
 done
