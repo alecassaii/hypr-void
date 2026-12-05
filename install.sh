@@ -312,10 +312,9 @@ fi
 step "Enabling system services (runit)"
 
 enable_service dbus
-enable_service elogind
 
 if ! $DRY_RUN; then
-    for svc in dbus elogind; do
+    for svc in dbus; do
         if wait_for_service "$svc" 15; then
             ok "Service running: $svc"
         else
